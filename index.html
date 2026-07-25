@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GraftView — 신장이식 면역 모니터링 임상 지원 시스템</title>
+<style>
+  :root{
+    --bg:#eef1f4; --surface:#fff; --surface2:#f7f9fb; --sidebar:#101c2b;
+    --line:#e0e5ea; --line2:#eceff2;
+    --ink:#17222e; --ink2:#586675; --ink3:#8a97a4;
+    --brand:#0a6b6b; --brand2:#0d8585; --brand-soft:#e4f1f1;
+    --green:#2c9862; --green-bg:#e7f5ee; --green-line:#bce0cd;
+    --amber:#bf8412; --amber-bg:#faf1dc; --amber-line:#ecd7a4;
+    --red:#c23b34; --red-bg:#fbe9e7; --red-line:#f0c2bd;
+    --blue:#2564a8; --blue-bg:#e8f0f9;
+    --mono:"SF Mono",ui-monospace,"Roboto Mono",Menlo,Consolas,monospace;
+    --sh:0 1px 2px rgba(20,30,40,.06),0 1px 3px rgba(20,30,40,.05);
+    --sh2:0 4px 16px rgba(20,30,40,.10);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{font-size:14px}
+  body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;line-height:1.45;-webkit-font-smoothing:antialiased;display:flex;min-height:100vh}
+
+  /* ============ sidebar ============ */
+  .sidebar{width:210px;background:var(--sidebar);color:#c3cdd8;flex-shrink:0;display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
+  .sb-brand{padding:18px 18px 16px;border-bottom:1px solid rgba(255,255,255,.08);display:flex;align-items:center;gap:9px}
+  .sb-brand .mk{width:28px;height:28px;border-radius:7px;background:var(--brand2);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px}
+  .sb-brand .nm{font-weight:650;font-size:15px;color:#fff;letter-spacing:-.01em}
+  .sb-brand .nm small{display:block;font-size:9.5px;color:#7d8b9c;font-weight:400;letter-spacing:.03em;margin-top:1px}
+  .sb-nav{padding:12px 10px;flex:1}
+  .sb-sec{font-size:9.5px;text-transform:uppercase;letter-spacing:.08em;color:#5f6f7f;padding:12px 10px 6px}
+  .sb-item{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:8px;font-size:13px;color:#aeb9c5;cursor:pointer;margin-bottom:2px;transition:all .12s}
+  .sb-item .ic{width:18px;text-align:center;font-size:14px;opacity:.85}
+  .sb-item .st{margin-left:auto;font-size:9px;font-weight:700;padding:2px 6px;border-radius:99px}
+  .sb-item:hover{background:rgba(255,255,255,.06);color:#e6ecf1}
+  .sb-item.on{background:var(--brand);color:#fff}
+  .sb-item.on .ic{opacity:1}
+  .sb-item .num{width:18px;height:18px;border-radius:50%;border:1.5px solid currentColor;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;opacity:.7}
+  .sb-item.on .num{opacity:1;background:rgba(255,255,255,.15);border-color:transparent}
+  .sb-foot{padding:14px 16px;border-top:1px solid rgba(255,255,255,.08);font-size:10.5px;color:#6b7a89;line-height:1.5}
+
+  /* ============ main ============ */
+  .main{flex:1;min-width:0;display:flex;flex-direction:column}
+  .topbar{height:52px;background:var(--surface);border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 22px;gap:16px;position:sticky;top:0;z-index:30}
+  .crumb{font-size:13px;color:var(--ink3)}
+  .crumb b{color:var(--ink);font-weight:600}
+  .topbar .r{margin-left:auto;display:flex;align-items:center;gap:12px;font-size:12.5px;color:var(--ink2)}
+  .tb-chip{border:1px solid var(--line);border-radius:6px;padding:4px 10px;display:flex;align-items:center;gap:6px}
+  .tb-chip .g{width:6px;height:6px;border-radius:50%;background:var(--green)}
+  .content{padding:24px 26px 60px;max-width:1180px;width:100%;margin:0 auto}
+
+  .page{display:none;animation:fade .3s ease}
+  .page.on{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  .page-h{margin-bottom:20px}
+  .page-h h1{font-size:21px;font-weight:650;letter-spacing:-.01em}
+  .page-h .sub{font-size:13px;color:var(--ink2);margin-top:4px}
+  .page-h .step{display:inline-block;font-size:10.5px;font-weight:700;color:var(--brand);background:var(--brand-soft);padding:3px 9px;border-radius:99px;margin-bottom:8px;letter-spacing:.03em}
+
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:11px;box-shadow:var(--sh);margin-bottom:18px}
+  .card-h{padding:13px 16px;border-bottom:1px solid var(--line2);display:flex;align-items:center;justify-content:space-between}
+  .card-h h2{font-size:12px;font-weight:650;text-transform:uppercase;letter-spacing:.05em;color:var(--ink2)}
+  .card-h .aux{font-size:11.5px;color:var(--ink3)}
+  .card-b{padding:16px}
+
+  .btn{font-size:13px;font-weight:600;padding:9px 16px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;transition:all .12s;display:inline-flex;align-items:center;gap:7px}
+  .btn:hover{border-color:var(--brand);color:var(--brand)}
+  .btn.p{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .btn.p:hover{background:var(--brand2);color:#fff}
+  .btn.lg{padding:11px 22px;font-size:14px}
+
+  /* ============ lab report (page 1) ============ */
+  .lab{font-family:var(--mono)}
+  .lab-header{background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px}
+  .lab-header .h-l .hosp{font-family:-apple-system,sans-serif;font-weight:700;font-size:15px;color:var(--brand)}
+  .lab-header .h-l .dept{font-family:-apple-system,sans-serif;font-size:11.5px;color:var(--ink2);margin-top:2px}
+  .lab-header .h-r{text-align:right;font-size:11px;color:var(--ink2);line-height:1.7}
+  .lab-header .h-r b{color:var(--ink);font-family:var(--mono)}
+  .lab-pt{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:16px}
+  .lab-pt .f{background:var(--surface);padding:9px 13px}
+  .lab-pt .f .k{font-family:-apple-system,sans-serif;font-size:10px;color:var(--ink3);text-transform:uppercase;letter-spacing:.03em}
+  .lab-pt .f .v{font-size:13px;font-weight:600;margin-top:2px}
+  table.lab-tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+  table.lab-tbl thead th{background:var(--sidebar);color:#fff;font-family:-apple-system,sans-serif;font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.03em;padding:9px 12px;text-align:left}
+  table.lab-tbl thead th.num{text-align:right}
+  table.lab-tbl tbody td{padding:9px 12px;border-bottom:1px solid var(--line2)}
+  table.lab-tbl tbody tr:hover{background:var(--surface2)}
+  table.lab-tbl .grp td{background:var(--surface2);font-family:-apple-system,sans-serif;font-weight:700;font-size:10.5px;color:var(--ink2);text-transform:uppercase;letter-spacing:.04em;padding:7px 12px}
+  .lab-tbl .test{font-family:-apple-system,sans-serif}
+  .lab-tbl .test .code{color:var(--ink3);font-size:10.5px}
+  .lab-tbl .val{text-align:right;font-weight:700;font-size:13px}
+  .lab-tbl .unit{color:var(--ink3);font-size:11px}
+  .lab-tbl .ref{text-align:right;color:var(--ink2);font-size:11.5px}
+  .lab-tbl .flag{text-align:center;width:60px}
+  .fl{display:inline-block;font-family:-apple-system,sans-serif;font-size:10px;font-weight:700;padding:2px 7px;border-radius:99px}
+  .fl.H{background:var(--red-bg);color:var(--red)}
+  .fl.L{background:var(--blue-bg);color:var(--blue)}
+  .fl.N{background:var(--green-bg);color:var(--green)}
+  .fl.C{background:#3a2a06;color:#f5c451}
+  .lab-note{font-family:-apple-system,sans-serif;font-size:11px;color:var(--ink3);margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);line-height:1.6}
+  .lab-actions{display:flex;gap:10px;margin-top:20px;align-items:center}
+  .lab-actions .sp{font-size:12px;color:var(--ink2);margin-right:auto}
+
+  /* ============ digital twin (page 2) ============ */
+  .dt-grid{display:grid;grid-template-columns:300px 1fr 320px;gap:16px}
+  @media(max-width:1100px){.dt-grid{grid-template-columns:1fr}}
+  .inp{margin-bottom:14px}
+  .inp label{display:flex;justify-content:space-between;font-size:12px;font-weight:600;margin-bottom:5px}
+  .inp label .ref{color:var(--ink3);font-weight:400;font-size:10px}
+  .inp .field{display:flex;align-items:center;gap:8px}
+  .inp input[type=range]{flex:1;accent-color:var(--brand);height:4px}
+  .inp .num{font-family:var(--mono);font-size:12.5px;font-weight:700;min-width:70px;text-align:right;padding:5px 8px;background:var(--surface2);border:1px solid var(--line);border-radius:5px}
+  .inp .num .u{color:var(--ink3);font-weight:400;font-size:10px;margin-left:2px}
+  .inp .scale{display:flex;justify-content:space-between;font-size:9px;color:var(--ink3);margin-top:3px}
+  .loadbtn{width:100%;margin-bottom:12px}
+
+  #kidneyCanvas{width:100%;height:340px;display:block;cursor:grab}
+  #kidneyCanvas:active{cursor:grabbing}
+  .viewer{position:relative}
+  .v-ov{position:absolute;top:12px;left:14px;pointer-events:none}
+  .v-ov .t{font-size:13px;font-weight:600;color:var(--ink2)}
+  .v-ov .s{font-size:10.5px;color:var(--ink3)}
+  .v-st{position:absolute;top:12px;right:14px;text-align:right;pointer-events:none}
+  .v-st .l{font-size:9.5px;color:var(--ink3);text-transform:uppercase;letter-spacing:.04em}
+  .v-st .v{font-size:16px;font-weight:700}
+  .v-hint{position:absolute;bottom:10px;left:14px;font-size:10px;color:var(--ink3);background:rgba(255,255,255,.72);padding:3px 8px;border-radius:5px;pointer-events:none}
+  .v-leg{display:flex;gap:14px;padding:11px 14px;border-top:1px solid var(--line2);font-size:10.5px;color:var(--ink2);flex-wrap:wrap}
+  .v-leg i{width:10px;height:10px;border-radius:3px;display:inline-block;margin-right:5px;vertical-align:-1px}
+
+  .gauge{padding:15px 14px}
+  .g-top{display:flex;align-items:flex-end;gap:9px;margin-bottom:2px}
+  .g-num{font-size:44px;font-weight:750;line-height:.85;font-family:var(--mono);letter-spacing:-.02em}
+  .g-den{font-size:14px;color:var(--ink3);font-weight:600;margin-bottom:5px}
+  .g-lab{font-size:14px;font-weight:650;margin-bottom:11px}
+  .g-bar{height:7px;border-radius:99px;background:var(--line);overflow:hidden;position:relative}
+  .g-bar .f{position:absolute;left:0;top:0;bottom:0;border-radius:99px;transition:width .4s cubic-bezier(.4,0,.2,1),background .4s}
+  .g-mk{display:flex;justify-content:space-between;font-size:9px;color:var(--ink3);margin-top:3px}
+
+  .contrib{padding:0 14px 14px}
+  .contrib h3{font-size:10.5px;font-weight:650;text-transform:uppercase;letter-spacing:.05em;color:var(--ink2);margin-bottom:9px}
+  .cb{margin-bottom:8px}
+  .cb-h{display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:3px}
+  .cb-h .pt{font-family:var(--mono);font-size:10.5px;color:var(--ink2)}
+  .cb-t{height:5px;border-radius:99px;background:var(--line2);overflow:hidden}
+  .cb-t .f{height:100%;border-radius:99px;transition:width .4s,background .4s}
+
+  .goto{padding:0 14px 15px}
+
+  /* ============ diagnosis (page 3) ============ */
+  .dx-grid{display:grid;grid-template-columns:1fr 340px;gap:16px}
+  @media(max-width:1000px){.dx-grid{grid-template-columns:1fr}}
+  .verdict-lg{padding:20px;border-radius:12px;border:1px solid;margin-bottom:16px}
+  .verdict-lg.watch{background:var(--amber-bg);border-color:var(--amber-line)}
+  .verdict-lg.ok{background:var(--green-bg);border-color:var(--green-line)}
+  .verdict-lg.crit{background:var(--red-bg);border-color:var(--red-line)}
+  .verdict-lg .vh{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+  .verdict-lg .vscore{font-size:52px;font-weight:750;font-family:var(--mono);line-height:.85}
+  .verdict-lg .vmeta .vt{font-size:18px;font-weight:700}
+  .verdict-lg .vmeta .vs{font-size:12.5px;color:var(--ink2);margin-top:2px}
+  .verdict-lg .prob{display:flex;gap:20px;padding-top:14px;border-top:1px solid rgba(0,0,0,.08)}
+  .verdict-lg .prob .p .pv{font-size:22px;font-weight:750;font-family:var(--mono)}
+  .verdict-lg .prob .p .pl{font-size:11px;color:var(--ink2)}
+
+  .cmt{background:var(--surface);border:1px solid var(--line);border-radius:11px;box-shadow:var(--sh);margin-bottom:14px;overflow:hidden}
+  .cmt-h{padding:12px 16px;border-bottom:1px solid var(--line2);display:flex;align-items:center;gap:9px}
+  .cmt-h .ic{width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+  .cmt-h h3{font-size:13.5px;font-weight:650}
+  .cmt-h .tag{margin-left:auto;font-size:10px;font-weight:700;padding:3px 8px;border-radius:99px}
+  .cmt-b{padding:14px 16px;font-size:13px;line-height:1.6;color:var(--ink)}
+  .cmt-b .em{font-weight:650}
+  .cmt-b ul{margin:8px 0 0;padding-left:18px}
+  .cmt-b li{margin-bottom:5px}
+  .cmt-b .rx{display:inline-block;font-family:var(--mono);font-size:12px;font-weight:700;background:var(--brand-soft);color:var(--brand);padding:2px 8px;border-radius:5px}
+  .cmt.rej .cmt-h .ic{background:var(--red-bg);color:var(--red)}
+  .cmt.drug .cmt-h .ic{background:var(--blue-bg);color:var(--blue)}
+  .cmt.test .cmt-h .ic{background:var(--amber-bg);color:var(--amber)}
+  .cmt.diet .cmt-h .ic{background:var(--green-bg);color:var(--green)}
+
+  .dxside .card-b{font-size:12.5px}
+  .signal-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line2)}
+  .signal-row:last-child{border:none}
+  .signal-row .nm{flex:1}
+  .signal-row .nm b{font-size:12.5px;font-weight:600}
+  .signal-row .nm p{font-size:10.5px;color:var(--ink3)}
+  .signal-row .val{font-family:var(--mono);font-weight:700;font-size:13px}
+  .signal-row .fl{font-size:9px}
+
+  .disclaimer{font-size:11px;color:var(--ink3);line-height:1.6;padding:14px 0 0;border-top:1px solid var(--line);margin-top:6px}
+  .disclaimer b{color:var(--ink2)}
+
+  .empty{text-align:center;padding:50px 20px;color:var(--ink3)}
+  .empty .ic{font-size:36px;margin-bottom:12px;opacity:.4}
+  .empty h3{font-size:15px;color:var(--ink2);font-weight:600;margin-bottom:6px}
+  .empty p{font-size:12.5px;margin-bottom:16px}
+</style>
+</head>
+<body>
+
+<!-- ============ SIDEBAR ============ -->
+<aside class="sidebar">
+  <div class="sb-brand">
+    <div class="mk">G</div>
+    <div class="nm">GraftView<small>이식 면역 모니터링</small></div>
+  </div>
+  <nav class="sb-nav">
+    <div class="sb-sec">임상 워크플로우</div>
+    <div class="sb-item on" data-page="lab" onclick="go('lab')">
+      <span class="num">1</span> 혈액검사 결과
+    </div>
+    <div class="sb-item" data-page="twin" onclick="go('twin')">
+      <span class="num">2</span> 디지털 트윈
+    </div>
+    <div class="sb-item" data-page="dx" onclick="go('dx')">
+      <span class="num">3</span> 진단·처방 지원
+    </div>
+    <div class="sb-sec">환자</div>
+    <div class="sb-item" style="cursor:default">
+      <span class="ic">◱</span> K-2041
+      <span class="st" id="sbStatus" style="background:var(--amber-bg);color:var(--amber)">주의</span>
+    </div>
+  </nav>
+  <div class="sb-foot">
+    개념 시연 · 가상 데이터<br>임상 의사결정 지원(CDSS)<br>진단·처방을 대체하지 않음
+  </div>
+</aside>
+
+<!-- ============ MAIN ============ -->
+<div class="main">
+  <div class="topbar">
+    <div class="crumb" id="crumb"><b>1. 혈액검사 결과</b> · 환자 K-2041</div>
+    <div class="r">
+      <div class="tb-chip"><span class="g"></span> 검사 중립 연동</div>
+      <div class="tb-chip">신장내과 · Dr. 이</div>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- ========== PAGE 1: LAB ========== -->
+    <section class="page on" id="page-lab">
+      <div class="page-h">
+        <div class="step">STEP 1 · 데이터 수집</div>
+        <h1>혈액검사 결과지</h1>
+        <div class="sub">이식 후 추적 검사 결과. 아래 값을 확인하고 디지털 트윈으로 전송하면 통합 분석이 시작됩니다.</div>
+      </div>
+
+      <div class="card">
+        <div class="card-b lab">
+          <div class="lab-header">
+            <div class="h-l">
+              <div class="hosp">◈ 한국이식의료원 진단검사의학과</div>
+              <div class="dept">Laboratory Medicine · 이식신장 추적검사 패널</div>
+            </div>
+            <div class="h-r">
+              검체번호 <b>L26-0412-0041</b><br>
+              채취일시 <b>2026-07-23 08:14</b><br>
+              보고일시 <b>2026-07-23 15:40</b>
+            </div>
+          </div>
+
+          <div class="lab-pt">
+            <div class="f"><div class="k">환자명</div><div class="v">환자 K-2041</div></div>
+            <div class="f"><div class="k">등록번호</div><div class="v">00412041</div></div>
+            <div class="f"><div class="k">성별 / 나이</div><div class="v">F / 47세</div></div>
+            <div class="f"><div class="k">이식 경과</div><div class="v">신장 · 8개월 (생체)</div></div>
+          </div>
+
+          <table class="lab-tbl">
+            <thead>
+              <tr>
+                <th>검사 항목</th>
+                <th class="num">결과</th>
+                <th class="num">단위</th>
+                <th class="num">참조범위</th>
+                <th style="text-align:center">판정</th>
+              </tr>
+            </thead>
+            <tbody id="labBody"><!-- filled by JS --></tbody>
+          </table>
+
+          <div class="lab-note">
+            H = 참조범위 초과(High) · L = 미만(Low) · N = 정상(Normal) · ▲ = 임상 주의(Critical) &nbsp;|&nbsp;
+            dd-cfDNA 검사는 보건복지부 고시 제2023-57호에 따라 급여 적용. 검사 중립 원칙에 따라 검사사(CareDx/Natera/국내검사) 무관하게 통합됩니다.
+          </div>
+
+          <div class="lab-actions">
+            <span class="sp">전체 12개 항목 중 4개 항목이 참조범위를 벗어남</span>
+            <button class="btn" onclick="alert('데모: 검사지 원본 다운로드')">원본 다운로드</button>
+            <button class="btn p lg" onclick="loadAndGo()">디지털 트윈으로 전송 →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== PAGE 2: DIGITAL TWIN ========== -->
+    <section class="page" id="page-twin">
+      <div class="page-h">
+        <div class="step">STEP 2 · 통합 시각화</div>
+        <h1>이식 신장 디지털 트윈</h1>
+        <div class="sub">검사 수치를 통합해 이식 신장의 상태를 실시간 추정합니다. 슬라이더로 수치를 조정하면 트윈과 위험도가 즉시 반응합니다.</div>
+      </div>
+
+      <div class="dt-grid">
+        <!-- inputs -->
+        <div>
+          <div class="card">
+            <div class="card-h"><h2>검사 수치</h2><span class="aux">실시간</span></div>
+            <div class="card-b" id="inputPanel"><!-- filled by JS --></div>
+          </div>
+        </div>
+
+        <!-- 3D + trend -->
+        <div>
+          <div class="card viewer">
+            <div class="card-h"><h2>이식 신장 해부 3D · 상태 매핑</h2><span class="aux" id="damageIdx">중등도</span></div>
+            <div style="position:relative;background:#f4f6f8">
+              <canvas id="kidneyCanvas" style="width:100%;height:360px;display:block;cursor:grab"></canvas>
+              <div id="kidneyLoading" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--ink3)">해부 모델 로딩 중…</div>
+              <svg id="hotspotOverlay" style="position:absolute;inset:0;width:100%;height:360px;pointer-events:none" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
+              <div style="position:absolute;top:12px;left:14px;pointer-events:none"><div style="font-size:12.5px;font-weight:600;color:var(--ink2)">좌측 이식 신장</div><div style="font-size:10px;color:var(--ink3)">실제 해부 모델 · Visible Human</div></div>
+              <div style="position:absolute;bottom:10px;left:14px;font-size:10px;color:var(--ink3);background:rgba(255,255,255,.72);padding:3px 8px;border-radius:5px;pointer-events:none">↻ 드래그 회전 · 스크롤 확대</div>
+            </div>
+            <div class="v-leg">
+              <span><i style="background:#eccac6"></i>저신호</span>
+              <span><i style="background:#d97a72"></i>중신호</span>
+              <span><i style="background:#c9403a"></i>고신호</span>
+              <span style="margin-left:auto;color:var(--ink3)">점 농도 = 위험도 · 위치는 영상 결합 시 매핑(로드맵)</span>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-h"><h2>dd-cfDNA 추세</h2><span class="aux">개인 기저치 대비</span></div>
+            <div class="card-b" style="padding:12px 14px">
+              <svg id="trendSvg" viewBox="0 0 560 140" style="width:100%;height:140px" preserveAspectRatio="none"></svg>
+              <div style="display:flex;gap:16px;font-size:11.5px;margin-top:6px">
+                <span>현재 <b id="tfCur" class="mono" style="font-family:var(--mono);color:var(--red)">1.20%</b></span>
+                <span>기저치 <b style="font-family:var(--mono)">0.30%</b></span>
+                <span>기저치 대비 <b id="tfDelta" style="font-family:var(--mono);color:var(--red)">+300%</b></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- risk gauge -->
+        <div>
+          <div class="card">
+            <div class="card-h"><h2>통합 거부 위험도</h2><span class="aux">다중신호</span></div>
+            <div class="gauge">
+              <div class="g-top"><span class="g-num" id="gNum">62</span><span class="g-den">/ 100</span></div>
+              <div class="g-lab" id="gLab">주의 · 정밀 관찰</div>
+              <div class="g-bar"><div class="f" id="gFill" style="width:62%"></div></div>
+              <div class="g-mk"><span>0</span><span>35</span><span>65</span><span>100</span></div>
+            </div>
+            <div class="contrib">
+              <h3>위험 기여 요인</h3>
+              <div class="cb"><div class="cb-h"><span>dd-cfDNA 상승</span><span class="pt" id="cCf">+28</span></div><div class="cb-t"><div class="f" id="cCfB" style="width:80%;background:var(--red)"></div></div></div>
+              <div class="cb"><div class="cb-h"><span>dnDSA 양성</span><span class="pt" id="cDsa">+18</span></div><div class="cb-t"><div class="f" id="cDsaB" style="width:60%;background:var(--amber)"></div></div></div>
+              <div class="cb"><div class="cb-h"><span>신기능 저하</span><span class="pt" id="cKid">+10</span></div><div class="cb-t"><div class="f" id="cKidB" style="width:35%;background:var(--amber)"></div></div></div>
+              <div class="cb"><div class="cb-h"><span>과소 면역억제</span><span class="pt" id="cTac">+6</span></div><div class="cb-t"><div class="f" id="cTacB" style="width:22%;background:var(--amber)"></div></div></div>
+            </div>
+            <div class="goto">
+              <button class="btn p" style="width:100%" onclick="go('dx')">진단·처방 지원 보기 →</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== PAGE 3: DIAGNOSIS ========== -->
+    <section class="page" id="page-dx">
+      <div class="page-h">
+        <div class="step">STEP 3 · 임상 의사결정 지원</div>
+        <h1>진단·처방 지원 리포트</h1>
+        <div class="sub">통합 신호를 임상 규칙으로 해석해 확률적 판정과 구체적 권고를 제시합니다. 최종 판단은 담당 의료진에게 있습니다.</div>
+      </div>
+
+      <div class="dx-grid">
+        <div>
+          <div class="verdict-lg watch" id="verdictBox">
+            <div class="vh">
+              <div class="vscore" id="dxScore">62</div>
+              <div class="vmeta">
+                <div class="vt" id="dxTier">주의 · 정밀 관찰 권고</div>
+                <div class="vs" id="dxTierSub">통합 신호가 거부 방향으로 정렬되고 있습니다</div>
+              </div>
+            </div>
+            <div class="prob">
+              <div class="p"><div class="pv" id="probRej">—</div><div class="pl">거부반응 추정 확률</div></div>
+              <div class="p"><div class="pv" id="probAbmr">—</div><div class="pl">이 중 ABMR 우세</div></div>
+              <div class="p"><div class="pv" id="probInfec">—</div><div class="pl">비거부(감염·허혈) 가능성</div></div>
+            </div>
+          </div>
+
+          <div id="commentArea"><!-- filled by JS --></div>
+        </div>
+
+        <div class="dxside">
+          <div class="card">
+            <div class="card-h"><h2>통합 신호 요약</h2></div>
+            <div class="card-b" id="signalSummary"><!-- filled by JS --></div>
+          </div>
+          <div class="card">
+            <div class="card-h"><h2>판정 근거</h2></div>
+            <div class="card-b" style="font-size:12px;color:var(--ink2);line-height:1.65" id="basisText"></div>
+          </div>
+          <div class="disclaimer">
+            <b>면책:</b> GraftView는 임상 의사결정 지원 소프트웨어(CDSS)로 진단·처방을 대체하지 않으며, 모든 권고는 담당 의료진의 판단을 보조합니다. 본 화면은 개념 시연이며 데이터는 가상, 확률·권고는 시연용 근사 규칙 기반입니다. dd-cfDNA 급여 근거: 복지부 고시 2023-57호. 통합 정확도 근거: Nature Medicine 2024. 3D 신장 모델: HuBMAP CCF 3D Reference Object Library (Visible Human 기반, CC BY 4.0).
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script>
+/* ============================================================
+   LAB DATA — 실제 임상 검사 항목 + 참조범위
+============================================================ */
+const LAB = [
+  {grp:"이식편 특이 바이오마커"},
+  {code:"dd-cfDNA", name:"공여자 유래 세포유리 DNA", key:"cfdna", val:1.2, unit:"%", ref:"< 0.50", refLo:null, refHi:0.5, flag:"H", crit:true},
+  {code:"dnDSA", name:"공여자 특이 항체 (MFI)", key:"dsa", val:4200, unit:"MFI", ref:"< 1,000", refLo:null, refHi:1000, flag:"H"},
+  {grp:"신기능"},
+  {code:"Cr", name:"혈청 크레아티닌", key:"cr", val:1.6, unit:"mg/dL", ref:"0.6 – 1.2", refLo:0.6, refHi:1.2, flag:"H"},
+  {code:"eGFR", name:"추정 사구체여과율", key:"egfr", val:52, unit:"mL/min", ref:"≥ 60", refLo:60, refHi:null, flag:"L"},
+  {code:"BUN", name:"혈중요소질소", key:"bun", val:28, unit:"mg/dL", ref:"8 – 20", refLo:8, refHi:20, flag:"H"},
+  {code:"UPCR", name:"단백뇨/크레아티닌 비", key:"upcr", val:0.4, unit:"g/g", ref:"< 0.20", refLo:null, refHi:0.2, flag:"H"},
+  {grp:"면역억제제 약물농도 (TDM)"},
+  {code:"Tac", name:"타크로리무스 (트로프)", key:"tac", val:4.1, unit:"ng/mL", ref:"5 – 8", refLo:5, refHi:8, flag:"L"},
+  {grp:"일반 혈액 · 감염"},
+  {code:"WBC", name:"백혈구 수", key:"wbc", val:6.2, unit:"10³/µL", ref:"4.0 – 10.0", refLo:4, refHi:10, flag:"N"},
+  {code:"Hb", name:"혈색소", key:"hb", val:11.8, unit:"g/dL", ref:"12 – 16", refLo:12, refHi:16, flag:"L"},
+  {code:"CRP", name:"C-반응성 단백", key:"crp", val:0.3, unit:"mg/dL", ref:"< 0.50", refLo:null, refHi:0.5, flag:"N"},
+];
+
+/* patient state (editable in twin) */
+const S = {cfdna:1.2, base:0.30, dsa:4200, egfr:52, cr:1.6, tac:4.1, crp:0.3};
+
+/* ============================================================
+   RENDER LAB TABLE
+============================================================ */
+function renderLab(){
+  const tb = document.getElementById('labBody');
+  tb.innerHTML = LAB.map(r=>{
+    if(r.grp) return `<tr class="grp"><td colspan="5">${r.grp}</td></tr>`;
+    const flCls = r.crit && r.flag==="H" ? "C" : r.flag;
+    const flTxt = r.crit && r.flag==="H" ? "▲ H" : r.flag;
+    const valColor = r.flag==="H"?"var(--red)":r.flag==="L"?"var(--blue)":"var(--ink)";
+    return `<tr>
+      <td class="test"><b>${r.name}</b><br><span class="code">${r.code}</span></td>
+      <td class="val" style="color:${valColor}">${typeof r.val==='number'&&r.val>=1000?r.val.toLocaleString():r.val}</td>
+      <td class="unit">${r.unit}</td>
+      <td class="ref">${r.ref}</td>
+      <td class="flag"><span class="fl ${flCls}">${flTxt}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+/* ============================================================
+   RISK ENGINE (academic thresholds)
+============================================================ */
+function computeRisk(s){
+  const fold = s.cfdna/Math.max(s.base,0.1);
+  let cf=0;
+  if(s.cfdna>=1.0) cf+=20; else if(s.cfdna>=0.5) cf+=10; else cf+=Math.max(0,(s.cfdna-0.2)*15);
+  cf+=Math.min(14,Math.max(0,(fold-1))*8); cf=Math.min(34,cf);
+  let dsa=0;
+  if(s.dsa>=1000) dsa=8+Math.min(14,(s.dsa-1000)/9000*14); else dsa=s.dsa/1000*4;
+  dsa=Math.min(22,dsa);
+  let kid=0;
+  if(s.egfr<60) kid+=Math.min(14,(60-s.egfr)/50*14);
+  if(s.cr>1.2) kid+=Math.min(10,(s.cr-1.2)/2.8*10);
+  kid=Math.min(24,kid);
+  let tac=0;
+  if(s.tac<5) tac=(5-s.tac)/4*14; else if(s.tac>12) tac=(s.tac-12)/3*6;
+  tac=Math.min(14,Math.max(0,tac));
+  let total=Math.max(0,Math.min(100,Math.round(cf+dsa+kid+tac)));
+  return {total, cf:Math.round(cf), dsa:Math.round(dsa), kid:Math.round(kid), tac:Math.round(tac), fold};
+}
+function tierOf(t){
+  if(t<35) return {key:'ok',label:'안심 · 정기 추적',color:cssv('--green')};
+  if(t<65) return {key:'watch',label:'주의 · 정밀 관찰',color:cssv('--amber')};
+  return {key:'crit',label:'높음 · 조직검사 권고',color:cssv('--red')};
+}
+function cssv(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim();}
+function fmt(n){return n.toLocaleString('en-US');}
+
+/* ============================================================
+   INPUT PANEL (twin page)
+============================================================ */
+const SLIDERS=[
+  {key:'cfdna',label:'dd-cfDNA',ref:'기준 <1.0%',min:0.1,max:3.0,step:0.05,unit:'%',fmt:v=>v.toFixed(2),scale:['0.1','안정 0.21','3.0']},
+  {key:'base',label:'개인 기저치',ref:'환자 안정값',min:0.1,max:0.6,step:0.01,unit:'%',fmt:v=>v.toFixed(2),scale:['0.1','0.21','0.6']},
+  {key:'dsa',label:'dnDSA',ref:'≥1,000 양성',min:0,max:10000,step:100,unit:'MFI',fmt:v=>fmt(Math.round(v)),scale:['음성','1,000','10,000']},
+  {key:'egfr',label:'eGFR',ref:'≥60 정상',min:10,max:100,step:1,unit:'mL/min',fmt:v=>Math.round(v),scale:['10','60','100']},
+  {key:'cr',label:'크레아티닌',ref:'0.6–1.2',min:0.6,max:4.0,step:0.05,unit:'mg/dL',fmt:v=>v.toFixed(2),scale:['0.6','1.2','4.0']},
+  {key:'tac',label:'타크로리무스',ref:'목표 5–8',min:1,max:15,step:0.1,unit:'ng/mL',fmt:v=>v.toFixed(1),scale:['1','5–8','15']},
+];
+function renderInputs(){
+  const p=document.getElementById('inputPanel');
+  p.innerHTML = SLIDERS.map(sl=>`
+    <div class="inp">
+      <label>${sl.label} <span class="ref">${sl.ref}</span></label>
+      <div class="field">
+        <input type="range" id="sl_${sl.key}" min="${sl.min}" max="${sl.max}" step="${sl.step}" value="${S[sl.key]}">
+        <div class="num"><span id="nv_${sl.key}">${sl.fmt(S[sl.key])}</span><span class="u">${sl.unit}</span></div>
+      </div>
+      <div class="scale"><span>${sl.scale[0]}</span><span>${sl.scale[1]}</span><span>${sl.scale[2]}</span></div>
+    </div>`).join('') +
+    `<button class="btn" style="width:100%;margin-top:4px" onclick="resetVals()">검사지 값으로 초기화</button>`;
+  SLIDERS.forEach(sl=>{
+    const inp=document.getElementById('sl_'+sl.key);
+    inp.addEventListener('input',()=>{
+      S[sl.key]=parseFloat(inp.value);
+      document.getElementById('nv_'+sl.key).textContent=sl.fmt(S[sl.key]);
+      updateAll();
+    });
+  });
+}
+function resetVals(){
+  Object.assign(S,{cfdna:1.2,base:0.30,dsa:4200,egfr:52,cr:1.6,tac:4.1,crp:0.3});
+  SLIDERS.forEach(sl=>{const i=document.getElementById('sl_'+sl.key);if(i){i.value=S[sl.key];document.getElementById('nv_'+sl.key).textContent=sl.fmt(S[sl.key]);}});
+  updateAll();
+}
+
+/* ============================================================
+   DIAGNOSIS COMMENT ENGINE (rule-based)
+============================================================ */
+function buildComments(s,r){
+  const out=[];
+  const fold=s.cfdna/Math.max(s.base,0.1);
+  const highCf = s.cfdna>=1.0;
+  const risingCf = fold>=1.6;
+  const dsaPos = s.dsa>=1000;
+  const dsaStrong = s.dsa>=2500;
+  const lowKid = s.egfr<50 || s.cr>1.8;
+  const midKid = s.egfr<60 || s.cr>1.2;
+  const lowTac = s.tac<5;
+  const veryLowTac = s.tac<3.5;
+  const infection = s.crp>=1.0;
+
+  /* 1. 거부반응 해석 */
+  if(highCf && dsaPos){
+    out.push({cls:'rej',ic:'▲',tag:'우선',tagBg:'var(--red-bg)',tagCol:'var(--red)',
+      title:'항체매개거부(ABMR) 우선 고려',
+      body:`dd-cfDNA <span class="em">${s.cfdna.toFixed(2)}%</span>가 기준값(1.0%)을 초과하고 기저치 대비 <span class="em">${Math.round((fold-1)*100)}%</span> 상승했으며, dnDSA <span class="em">${fmt(Math.round(s.dsa))} MFI</span> 양성이 동반됩니다. 이 조합은 항체매개거부의 특징적 패턴입니다.
+      <ul>
+        <li><span class="em">조직검사 고려</span>: ABMR 배제·확진을 위한 신장 조직검사(Banff 분류)를 검토하세요.</li>
+        <li><span class="em">C4d 염색 및 미세순환염증</span> 평가를 병행 권고합니다.</li>
+        ${dsaStrong?'<li>dnDSA MFI ≥2,500으로 강한 항체 부하 — 탈감작 요법(IVIG/rituximab) 필요성 평가.</li>':''}
+      </ul>`});
+  } else if(highCf && !dsaPos){
+    out.push({cls:'rej',ic:'▲',tag:'주의',tagBg:'var(--amber-bg)',tagCol:'var(--amber)',
+      title:'이식편 손상 — 원인 감별 필요',
+      body:`dd-cfDNA <span class="em">${s.cfdna.toFixed(2)}%</span>가 상승했으나 dnDSA는 음성입니다. T세포매개거부(TCMR), 감염, 허혈 등 비항체성 원인을 감별해야 합니다.
+      <ul>
+        <li>dd-cfDNA는 거부에 비특이적입니다 — 임상 맥락과 함께 해석하세요.</li>
+        ${infection?'<li><span class="em">CRP 상승 동반</span> — 감염성 원인을 우선 배제하세요.</li>':'<li>감염 지표(CRP·CMV/BK PCR) 확인을 권고합니다.</li>'}
+      </ul>`});
+  } else if(risingCf){
+    out.push({cls:'rej',ic:'↗',tag:'추적',tagBg:'var(--amber-bg)',tagCol:'var(--amber)',
+      title:'dd-cfDNA 상승 추세 — 조기 신호',
+      body:`절대값은 기준 이하이나 개인 기저치 대비 <span class="em">${Math.round((fold-1)*100)}%</span> 상승했습니다. 단일 시점보다 추세가 중요한 저농도 구간이므로, <span class="em">2주 내 재검</span>으로 궤적을 확인하세요.`});
+  } else {
+    out.push({cls:'diet',ic:'✓',tag:'안정',tagBg:'var(--green-bg)',tagCol:'var(--green)',
+      title:'이식편 특이 신호 안정 범위',
+      body:`dd-cfDNA <span class="em">${s.cfdna.toFixed(2)}%</span>가 개인 기저치 부근에서 안정적이며 dnDSA도 유의하지 않습니다. 급성 거부 가능성은 낮습니다. 정기 추적 일정을 유지하세요.`});
+  }
+
+  /* 2. 약물(면역억제) 조절 */
+  if(veryLowTac){
+    const target=6.5, inc=Math.round((target-s.tac)/s.tac*100);
+    out.push({cls:'drug',ic:'℞',tag:'조절',tagBg:'var(--blue-bg)',tagCol:'var(--blue)',
+      title:'과소 면역억제 — 타크로리무스 증량 검토',
+      body:`타크로리무스 <span class="em">${s.tac.toFixed(1)} ng/mL</span>로 목표(5–8) 대비 현저히 낮습니다. 과소 노출은 거부 위험을 직접 높입니다.
+      <ul>
+        <li>목표 6.5 ng/mL 도달 위해 약 <span class="rx">+${inc}% 증량</span> 검토 (예: 이전 용량 대비 단계적 증량 후 3–5일 뒤 트로프 재측정).</li>
+        <li>복약 순응도·약물상호작용(CYP3A 유도제) 확인 권고.</li>
+      </ul>`});
+  } else if(lowTac){
+    const inc=Math.round((6-s.tac)/s.tac*100);
+    out.push({cls:'drug',ic:'℞',tag:'조절',tagBg:'var(--blue-bg)',tagCol:'var(--blue)',
+      title:'타크로리무스 목표 하회 — 소폭 증량 고려',
+      body:`타크로리무스 <span class="em">${s.tac.toFixed(1)} ng/mL</span>로 목표 범위(5–8) 하한 아래입니다. 거부 신호가 동반된 현 상황에서는 <span class="rx">약 +${inc}% 증량</span> 후 트로프 재측정을 권고합니다.`});
+  } else if(s.tac>12){
+    out.push({cls:'drug',ic:'℞',tag:'조절',tagBg:'var(--blue-bg)',tagCol:'var(--blue)',
+      title:'과다 면역억제 — 감량 검토',
+      body:`타크로리무스 <span class="em">${s.tac.toFixed(1)} ng/mL</span>로 목표 초과입니다. 신독성·감염 위험을 고려해 감량을 검토하고, CNI 신독성 감별을 병행하세요.`});
+  } else {
+    out.push({cls:'drug',ic:'℞',tag:'유지',tagBg:'var(--green-bg)',tagCol:'var(--green)',
+      title:'면역억제 노출 적정 범위',
+      body:`타크로리무스 <span class="em">${s.tac.toFixed(1)} ng/mL</span>로 목표 범위(5–8) 내입니다. 현 용량 유지하며 다른 신호의 추세를 관찰하세요.`});
+  }
+
+  /* 3. 추가 정밀검사 권고 */
+  const tests=[];
+  if(dsaPos) tests.push('C4d 염색 및 HLA 항체 재검(단일항원 비드)');
+  if(highCf||risingCf) tests.push('조직검사(Banff) 또는 2주 내 dd-cfDNA 재검');
+  if(infection) tests.push('CMV·BK 바이러스 PCR (감염 배제)');
+  if(midKid) tests.push('신장 초음파 · 요침사 검사');
+  if(tests.length){
+    out.push({cls:'test',ic:'⊕',tag:'검사',tagBg:'var(--amber-bg)',tagCol:'var(--amber)',
+      title:'추가 정밀검사 권고',
+      body:`현재 지표 조합을 고려할 때 다음 검사가 감별에 도움이 됩니다:<ul>${tests.map(x=>'<li>'+x+'</li>').join('')}</ul>`});
+  }
+
+  /* 4. 식이·생활 */
+  const diet=[];
+  if(s.cr>1.4||s.egfr<55) diet.push('저염식(나트륨 <2g/일) 및 단백질 섭취 조절 상담');
+  if(midKid) diet.push('충분한 수분 섭취 및 신독성 약물(NSAIDs) 회피 교육');
+  diet.push('복약 시간 일정화로 타크로리무스 농도 변동 최소화');
+  out.push({cls:'diet',ic:'♢',tag:'생활',tagBg:'var(--green-bg)',tagCol:'var(--green)',
+    title:'식이·생활 권고',
+    body:`<ul>${diet.map(x=>'<li>'+x+'</li>').join('')}</ul>`});
+
+  return out;
+}
+
+function probabilities(s,r){
+  /* 시연용 확률 추정 — 규칙 기반 근사 */
+  const fold=s.cfdna/Math.max(s.base,0.1);
+  let rej = Math.min(92, Math.max(4, r.total*1.05 + (s.dsa>=1000?8:0) + (fold>2?6:0)));
+  let abmrShare = s.dsa>=1000 ? Math.min(85, 45+s.dsa/10000*40) : 25;
+  let infec = s.crp>=1.0 ? Math.min(60, 25+s.crp*12) : Math.max(8, 30-r.total*0.25);
+  return {rej:Math.round(rej), abmr:Math.round(abmrShare), infec:Math.round(infec)};
+}
+
+/* ============================================================
+   RENDER DIAGNOSIS PAGE
+============================================================ */
+function renderDx(){
+  const r=computeRisk(S), tr=tierOf(r.total), pr=probabilities(S,r);
+  const box=document.getElementById('verdictBox');
+  box.className='verdict-lg '+tr.key;
+  document.getElementById('dxScore').textContent=r.total;
+  document.getElementById('dxScore').style.color=tr.color;
+  document.getElementById('dxTier').textContent=tr.label.replace('·','·')+' 권고';
+  const subs={ok:'통합 신호가 안정 범위에 있습니다',watch:'통합 신호가 거부 방향으로 정렬되고 있습니다',crit:'다중 신호가 거부반응을 강하게 시사합니다'};
+  document.getElementById('dxTierSub').textContent=subs[tr.key];
+  document.getElementById('probRej').textContent=pr.rej+'%';
+  document.getElementById('probAbmr').textContent=pr.abmr+'%';
+  document.getElementById('probInfec').textContent=pr.infec+'%';
+
+  const comments=buildComments(S,r);
+  document.getElementById('commentArea').innerHTML = comments.map(c=>`
+    <div class="cmt ${c.cls}">
+      <div class="cmt-h">
+        <div class="ic">${c.ic}</div>
+        <h3>${c.title}</h3>
+        <span class="tag" style="background:${c.tagBg};color:${c.tagCol}">${c.tag}</span>
+      </div>
+      <div class="cmt-b">${c.body}</div>
+    </div>`).join('');
+
+  /* signal summary */
+  const sig=[
+    {nm:'dd-cfDNA',p:'이식편 손상',v:S.cfdna.toFixed(2)+'%',fl:S.cfdna>=1?'H':S.cfdna>=0.5?'':'N'},
+    {nm:'dnDSA',p:'공여자 특이 항체',v:fmt(Math.round(S.dsa))+' MFI',fl:S.dsa>=1000?'H':'N'},
+    {nm:'eGFR',p:'신기능',v:Math.round(S.egfr)+' mL/min',fl:S.egfr<60?'L':'N'},
+    {nm:'크레아티닌',p:'신기능',v:S.cr.toFixed(2)+' mg/dL',fl:S.cr>1.2?'H':'N'},
+    {nm:'타크로리무스',p:'면역억제',v:S.tac.toFixed(1)+' ng/mL',fl:S.tac<5?'L':S.tac>8?'H':'N'},
+  ];
+  document.getElementById('signalSummary').innerHTML = sig.map(x=>`
+    <div class="signal-row">
+      <div class="nm"><b>${x.nm}</b><p>${x.p}</p></div>
+      <div class="val" style="color:${x.fl==='H'?'var(--red)':x.fl==='L'?'var(--blue)':'var(--ink)'}">${x.v}</div>
+      <span class="fl ${x.fl||'N'}">${x.fl||'N'}</span>
+    </div>`).join('');
+
+  document.getElementById('basisText').innerHTML =
+    `통합 위험도 <b>${r.total}/100</b>은 dd-cfDNA(+${r.cf}), dnDSA(+${r.dsa}), 신기능(+${r.kid}), 면역억제(+${r.tac})의 가중 합입니다. 확률은 각 신호의 기준값 초과 정도와 기저치 대비 추세를 반영한 시연용 근사입니다. `+
+    `dd-cfDNA 단독 민감도는 낮으므로(≈0.59) 다중신호 통합·추세 판단을 원칙으로 합니다.`;
+}
+
+/* ============================================================
+   TREND CHART
+============================================================ */
+function drawTrend(){
+  const svg=document.getElementById('trendSvg');
+  const W=560,H=140,padL=6,padR=6,padT=12,padB=20;
+  const cur=S.cfdna, base=S.base;
+  const pts=[base*1.05,base*1.1,base*1.2,(base+cur)/2.3,(base+cur)/1.7,cur*0.85,cur];
+  const maxY=Math.max(1.5,cur*1.15,1.4),minY=0.1;
+  const x=i=>padL+(W-padL-padR)*i/(pts.length-1);
+  const y=v=>padT+(H-padT-padB)*(1-(v-minY)/(maxY-minY));
+  const thY=y(1.0),bY=y(base);
+  const poly=pts.map((v,i)=>`${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  const area=`${padL},${H-padB} ${poly} ${W-padR},${H-padB}`;
+  const brand=cssv('--brand'),red=cssv('--red'),amber=cssv('--amber'),green=cssv('--green'),ink3=cssv('--ink3');
+  const curC=cur>=1?red:cur>=0.5?amber:green;
+  const dots=pts.map((v,i)=>{const last=i===pts.length-1;return `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="${last?4.5:3}" fill="${last?curC:brand}"${last?' stroke="#fff" stroke-width="1.5"':''}/>`;}).join('');
+  svg.innerHTML=`
+    <line x1="${padL}" y1="${thY.toFixed(1)}" x2="${W-padR}" y2="${thY.toFixed(1)}" stroke="${red}" stroke-width="1.3" stroke-dasharray="5 4" opacity=".6"/>
+    <line x1="${padL}" y1="${bY.toFixed(1)}" x2="${W-padR}" y2="${bY.toFixed(1)}" stroke="${ink3}" stroke-width="1.2" stroke-dasharray="3 4" opacity=".5"/>
+    <polygon points="${area}" fill="${brand}" opacity=".07"/>
+    <polyline points="${poly}" fill="none" stroke="${brand}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    ${dots}
+    <text x="${padL+2}" y="${(thY-4).toFixed(1)}" font-size="9" fill="${red}" opacity=".8">1.0% 기준</text>
+    <text x="${padL}" y="${H-6}" font-size="9" fill="${ink3}">24주 전</text>
+    <text x="${W-padR}" y="${H-6}" font-size="9" fill="${ink3}" text-anchor="end">현재</text>`;
+}
+
+/* ============================================================
+   ANATOMICAL KIDNEY (real 3D GLB) — HuBMAP/NIH Visible Human model
+   손상 점: 위치 고정, 색 농도로 위험도 표현 (크기 변화 없음)
+============================================================ */
+const KIDNEY_GLB_URL='https://raw.githubusercontent.com/hubmapconsortium/ccf-releases/main/v1.2/models/VH_F_Kidney_L.glb';
+let kRenderer,kScene,kCamera,kGroup,kCortexMats=[],kDragging=false,kReady=false;
+// 손상 점: 오버레이 SVG 상의 고정 위치(%), 위험도로 색 농도만 변함
+const HOTSPOT_POS=[[42,26],[58,40],[46,58],[62,68],[38,46]];
+
+function initKidney3D(){
+  const canvas=document.getElementById('kidneyCanvas');
+  if(!canvas||kReady)return;
+  const w=canvas.clientWidth||600,h=360;
+  kRenderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+  kRenderer.setPixelRatio(Math.min(2,window.devicePixelRatio));
+  kRenderer.setSize(w,h,false);
+  kRenderer.outputEncoding=THREE.sRGBEncoding;
+  kScene=new THREE.Scene();
+  kCamera=new THREE.PerspectiveCamera(42,w/h,0.001,1000);
+  kScene.add(new THREE.AmbientLight(0xffffff,1.05));
+  [[3,3,5],[-3,2,-4],[0,-4,3],[5,0,-2]].forEach(p=>{
+    const l=new THREE.DirectionalLight(0xffffff,0.55); l.position.set(p[0],p[1],p[2]); kScene.add(l);
+  });
+  const loader=new THREE.GLTFLoader();
+  loader.load(KIDNEY_GLB_URL,function(gltf){
+    kGroup=gltf.scene;
+    kGroup.traverse(o=>{
+      if(o.isMesh && o.material){
+        o.material.side=THREE.DoubleSide;
+        const nm=(o.name||'').toLowerCase();
+        // 피질/수질 재질을 따로 잡아 위험도 색조에 사용
+        if(nm.includes('cortex')||nm.includes('medulla')||nm.includes('pyramid')){
+          kCortexMats.push({mat:o.material, base:o.material.color.clone()});
+        }
+      }
+    });
+    // 중심 정렬 + 카메라 배치
+    const box=new THREE.Box3().setFromObject(kGroup);
+    const center=box.getCenter(new THREE.Vector3());
+    const size=box.getSize(new THREE.Vector3());
+    kGroup.position.sub(center);
+    const maxDim=Math.max(size.x,size.y,size.z);
+    kCamera.position.set(maxDim*1.4,maxDim*0.5,maxDim*2.0);
+    kCamera.lookAt(0,0,0);
+    const wrap=new THREE.Group(); wrap.add(kGroup); kScene.add(wrap);
+    window._kwrap=wrap;
+    kReady=true;
+    const ld=document.getElementById('kidneyLoading'); if(ld)ld.style.display='none';
+    // 상호작용
+    let px=0,py=0;
+    canvas.addEventListener('pointerdown',e=>{kDragging=true;px=e.clientX;py=e.clientY;});
+    window.addEventListener('pointerup',()=>kDragging=false);
+    window.addEventListener('pointermove',e=>{
+      if(!kDragging)return;
+      wrap.rotation.y+=(e.clientX-px)/130; wrap.rotation.x+=(e.clientY-py)/130;
+      px=e.clientX;py=e.clientY;
+    });
+    canvas.addEventListener('wheel',e=>{e.preventDefault();kCamera.position.multiplyScalar(1+e.deltaY*0.0015);},{passive:false});
+    kAnimate();
+    updateKidney(computeRisk(S).total);
+  },undefined,function(err){
+    const ld=document.getElementById('kidneyLoading'); if(ld)ld.textContent='모델 로드 실패 — 네트워크 확인';
+  });
+}
+function kAnimate(){
+  requestAnimationFrame(kAnimate);
+  const wrap=window._kwrap;
+  if(wrap&&!kDragging) wrap.rotation.y+=0.003;
+  if(kRenderer&&kReady) kRenderer.render(kScene,kCamera);
+}
+
+function updateKidney(risk){
+  const f=Math.min(1,risk/100);
+  // 1) 피질/수질 재질 색을 위험도에 따라 건강→손상(붉게)
+  const injured=new THREE.Color('#b23a30');
+  kCortexMats.forEach(cm=>{
+    cm.mat.color.copy(cm.base).lerp(injured, f*0.55);
+  });
+  // 2) 손상 점 — 위치 고정, 색 농도(opacity+색상)로만 위험도 표현
+  const ov=document.getElementById('hotspotOverlay');
+  if(ov){
+    const col = risk<35 ? [232,196,190] : risk<65 ? [217,122,114] : [201,64,58];
+    HOTSPOT_POS.forEach((p,i)=>{
+      // 개별 점은 위험도 임계 위에서만 나타남(신호 강도 계단)
+      const local=Math.max(0, Math.min(1,(f - i*0.06)*1.25));
+      const dens=(0.08 + local*0.72).toFixed(2);   // 농도(투명도)
+      let dot=ov.querySelector('#hsdot'+i);
+      if(!dot){
+        dot=document.createElementNS('http://www.w3.org/2000/svg','circle');
+        dot.setAttribute('id','hsdot'+i);
+        dot.setAttribute('r','2.6');               // ★크기 고정
+        ov.appendChild(dot);
+      }
+      dot.setAttribute('cx',p[0]); dot.setAttribute('cy',p[1]);
+      dot.setAttribute('fill','rgb('+col[0]+','+col[1]+','+col[2]+')');
+      dot.setAttribute('opacity',dens);
+    });
+  }
+}
+
+/* ============================================================
+   MASTER UPDATE
+============================================================ */
+function updateAll(){
+  const r=computeRisk(S), tr=tierOf(r.total);
+  /* gauge */
+  document.getElementById('gNum').textContent=r.total; document.getElementById('gNum').style.color=tr.color;
+  document.getElementById('gLab').textContent=tr.label; document.getElementById('gLab').style.color=tr.color;
+  const gf=document.getElementById('gFill'); gf.style.width=r.total+'%'; gf.style.background=tr.color;
+  setBar('cCfB','cCf',r.cf,34); setBar('cDsaB','cDsa',r.dsa,22); setBar('cKidB','cKid',r.kid,24); setBar('cTacB','cTac',r.tac,14);
+  /* damage idx */
+  const di=r.total<35?'경도':r.total<65?'중등도':'고도';
+  const dv=document.getElementById('damageIdx'); dv.textContent=di; dv.style.color=tr.color;
+  /* sidebar status */
+  const sb=document.getElementById('sbStatus');
+  sb.textContent=tr.label.split(' · ')[0];
+  sb.style.background=tr.key==='ok'?cssv('--green-bg'):tr.key==='crit'?cssv('--red-bg'):cssv('--amber-bg');
+  sb.style.color=tr.color;
+  /* trend */
+  drawTrend();
+  const cur=document.getElementById('tfCur'); cur.textContent=S.cfdna.toFixed(2)+'%'; cur.style.color=S.cfdna>=1?cssv('--red'):S.cfdna>=0.5?cssv('--amber'):cssv('--green');
+  const delta=Math.round((S.cfdna/S.base-1)*100);
+  const dl=document.getElementById('tfDelta'); dl.textContent=(delta>=0?'+':'')+delta+'%'; dl.style.color=delta>50?cssv('--red'):delta>0?cssv('--amber'):cssv('--green');
+  /* 3D */
+  updateKidney(r.total);
+  /* dx page */
+  renderDx();
+}
+function setBar(barId,ptId,val,max){
+  const el=document.getElementById(barId); el.style.width=Math.min(100,val/max*100)+'%';
+  el.style.background=val/max>0.6?cssv('--red'):val/max>0.3?cssv('--amber'):cssv('--green');
+  document.getElementById(ptId).textContent='+'+val;
+}
+
+/* ============================================================
+   ROUTING
+============================================================ */
+const PAGES={lab:'1. 혈액검사 결과',twin:'2. 디지털 트윈',dx:'3. 진단·처방 지원'};
+let kidneyInited=false;
+function go(p){
+  document.querySelectorAll('.page').forEach(el=>el.classList.remove('on'));
+  document.getElementById('page-'+p).classList.add('on');
+  document.querySelectorAll('.sb-item[data-page]').forEach(el=>el.classList.toggle('on',el.dataset.page===p));
+  document.getElementById('crumb').innerHTML=`<b>${PAGES[p]}</b> · 환자 K-2041`;
+  if(p==='twin'&&!kidneyInited){ kidneyInited=true; setTimeout(()=>{initKidney3D();updateAll();},60); }
+  window.scrollTo(0,0);
+}
+function loadAndGo(){ go('twin'); }
+
+/* ============================================================
+   BOOT
+============================================================ */
+renderLab();
+renderInputs();
+updateAll();
+</script>
+</body>
+</html>
